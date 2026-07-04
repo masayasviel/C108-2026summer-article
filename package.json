@@ -1,0 +1,12 @@
+{
+  "type": "module",
+  "dependencies": {
+    "@types/express": "^5.0.6",
+    "@types/johnny-five": "^2.1.11",
+    "express": "^5.2.1",
+    "johnny-five": "^2.1.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3",
+    "zod": "^4.4.3"
+  }
+}
