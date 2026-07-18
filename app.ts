@@ -1,5 +1,6 @@
 import five from 'johnny-five';
 import express from 'express';
+import path from 'node:path';
 import { z } from 'zod';
 
 const LedPin = {
@@ -14,6 +15,7 @@ const board = new five.Board();
 
 const app = express();
 app.use(express.json());
+app.use(express.static(path.join(process.cwd(), 'public')));
 
 let rgbLed: five.Led.RGB | null = null;
 

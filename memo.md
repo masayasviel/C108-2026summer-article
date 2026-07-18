@@ -107,82 +107,12 @@ npm i express @types/express zod
 
 ## 実装
 
-```ts
-import five from 'johnny-five';
-import express from 'express';
-import { z } from 'zod';
+`app.ts` 参照
 
-const LedPin = {
-  red: /** PIN */,
-  green: /** PIN */,
-  blue: /** PIN */,
-} as const;
+## 実行
 
-const PORT = 3000;
-
-const board = new five.Board();
-
-const app = express();
-app.use(express.json());
-
-let rgbLed: five.Led.RGB | null = null;
-
-board.on('ready', () => {
-  rgbLed = new five.Led.RGB({ pins: LedPin });
-});
-
-const rgbSchema = z.object({
-  red: z.number().int().min(0).max(255),
-  green: z.number().int().min(0).max(255),
-  blue: z.number().int().min(0).max(255),
-});
-
-const rgbToHex = ({ red, green, blue }: {red: number, green: number, blue: number}): string => {
-  const toHex = (value: number) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, "0");
-
-  return `${toHex(red)}${toHex(green)}${toHex(blue)}`;
-};
-
-app.post('/on', (req, res) => {
-  if (!rgbLed) {
-    return res.status(503).json({
-      error: 'Arduino is not ready',
-    });
-  }
-
-  const result = rgbSchema.safeParse(req.body);
-
-  if (!result.success) {
-    return res.status(400).json({
-      error: 'red, green, blue must be integers between 0 and 255',
-    });
-  }
-
-  const {red, green, blue} = result.data;
-
-  rgbLed.color(rgbToHex({red, green, blue}));
-
-  res.status(200).json({
-    ok: true,
-    color: { red, green, blue },
-  });
-});
-
-app.post('/off', (_req, res) => {
-  if (!rgbLed) {
-    return res.status(503).json({
-      error: 'Arduino is not ready',
-    });
-  }
-
-  rgbLed.off();
-
-  res.status(200).json({ ok: true });
-});
-
-app.listen(PORT, () => {
-  console.log(`running http://localhost:${PORT}`);
-});
+```sh
+npx ts-node app.ts
 ```
 
 ## curl
@@ -203,3 +133,152 @@ curl -X POST http://localhost:3000/on \
 # 消灯
 curl -X POST http://localhost:3000/off
 ```
+
+# 画面
+
+下記プロンプトで出力されたHTMLを、 `public/index.html` に貼り付ける
+
+## プロンプト
+
+以下の仕様を満たす、ArduinoのRGB LEDをブラウザから操作するHTMLを作成してください。
+
+## 出力条件
+
+* HTML、CSS、JavaScriptを1つのHTMLファイルにまとめる
+* 外部ライブラリやフレームワークは使用しない
+* 通信にはブラウザ標準の`fetch API`を使用する
+* コードは省略せず、完成したHTML全文だけを出力する
+
+## 画面仕様
+
+Arduinoに接続されたRGB LEDを操作する画面を作成する。
+
+画面には以下を配置する。
+
+* Redの値を指定する入力欄
+* Greenの値を指定する入力欄
+* Blueの値を指定する入力欄
+* 各値は0〜255の整数
+* RGB値を視覚的に確認できるカラープレビュー
+* 「点灯」ボタン
+* 「消灯」ボタン
+* APIの実行結果やエラーを表示するメッセージ欄
+
+入力方法は、数値入力欄またはレンジスライダーのどちらか一方でよい。
+
+初期値は以下とする。
+
+* Red: 255
+* Green: 255
+* Blue: 255
+
+## API仕様
+
+APIサーバーは同一オリジンから配信される
+
+### LEDを点灯する
+
+以下のエンドポイントへPOSTする。
+
+```text
+POST /on
+```
+
+リクエストヘッダー:
+
+```text
+Content-Type: application/json
+```
+
+リクエストボディ:
+
+```json
+{
+  "red": 255,
+  "green": 128,
+  "blue": 0
+}
+```
+
+成功時のレスポンス例:
+
+```json
+{
+  "ok": true,
+  "color": {
+    "red": 255,
+    "green": 128,
+    "blue": 0
+  }
+}
+```
+
+Arduinoが準備できていない場合は、HTTPステータス503と以下のJSONが返る。
+
+```json
+{
+  "error": "Arduino is not ready"
+}
+```
+
+RGB値が不正な場合は、HTTPステータス400と以下のJSONが返る。
+
+```json
+{
+  "error": "red, green, blue must be integers between 0 and 255"
+}
+```
+
+### LEDを消灯する
+
+以下のエンドポイントへPOSTする。
+
+```text
+POST /off
+```
+
+リクエストボディは不要。
+
+成功時のレスポンス:
+
+```json
+{
+  "ok": true
+}
+```
+
+## JavaScriptの実装条件
+
+* 「点灯」ボタンを押したら、入力されたRGB値を数値に変換して`/on`へ送信する
+* RGB値が0〜255の整数であることを送信前にも確認する
+* 「消灯」ボタンを押したら、`/off`へPOSTする
+* `response.ok`を確認する
+* エラーレスポンスのJSONに`error`が含まれている場合は、その内容を画面に表示する
+* 通信エラーが発生した場合も画面にエラーを表示する
+* API実行中はボタンを一時的に無効化する
+* `fetch`処理には`async/await`を使用する
+* HTMLの要素取得には`document.getElementById`を使用する
+* コードを読みやすくするため、API呼び出し処理は関数として分離する
+
+## 実行
+
+```sh
+npx ts-node app.ts
+```
+
+`http://localhost:3000/` にアクセス
+
+## スマホから操作
+
+IPアドレスを調べる
+
+```sh
+# mac
+ipconfig getifaddr en0
+# windows
+ipconfig
+```
+
+スマホからアクセス
+
+`http://{IPアドレス}:3000`
